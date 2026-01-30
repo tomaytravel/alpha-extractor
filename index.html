@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Alpha Extractor (투명 배경 생성기)</title>
+    <title>Alpha Extractor Pro</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* 투명 배경을 표현하는 격자무늬 (CSS로만 존재하며 다운로드엔 포함 안 됨) */
+        /* 투명 배경 격자무늬 */
         .bg-checker {
             background-color: white;
             background-image: 
@@ -17,16 +17,9 @@
             background-size: 20px 20px;
             background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
         }
-        /* 검증용 녹색 배경 */
-        .bg-green-test {
-            background: #00FF00 !important;
-            background-image: none !important;
-        }
-        /* 검증용 검은 배경 */
-        .bg-black-test {
-            background: #000000 !important;
-            background-image: none !important;
-        }
+        /* 검증용 배경색 */
+        .bg-green-test { background: #00FF00 !important; background-image: none !important; }
+        .bg-black-test { background: #000000 !important; background-image: none !important; }
         
         .image-preview-box {
             aspect-ratio: 16 / 9;
@@ -34,8 +27,28 @@
             align-items: center;
             justify-content: center;
             overflow: hidden;
-            background-color: #1f2937; /* gray-800 */
+            background-color: #1f2937;
             border-radius: 0.5rem;
+        }
+        
+        /* 슬라이더 커스텀 스타일 */
+        input[type=range] {
+            -webkit-appearance: none; 
+            background: transparent; 
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px; width: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -8px; 
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px;
+            cursor: pointer;
+            background: #4b5563;
+            border-radius: 2px;
         }
     </style>
 </head>
@@ -44,9 +57,9 @@
     <div class="container mx-auto px-4 py-8 max-w-5xl">
         <header class="text-center mb-10">
             <h1 class="text-4xl font-extrabold mb-3 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">
-                Alpha Channel Extractor
+                Alpha Extractor Pro
             </h1>
-            <p class="text-gray-400">흰색/검은색 배경 렌더링을 합성하여 완벽한 투명 PNG를 추출합니다.</p>
+            <p class="text-gray-400">배경 렌더링 합성을 통한 정밀 투명 배경 추출기</p>
         </header>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
@@ -58,7 +71,7 @@
                 <input type="file" id="inputWhite" accept="image/*" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 mb-4 cursor-pointer transition">
                 <div class="image-preview-box relative">
                     <img id="previewWhite" class="absolute w-full h-full object-contain opacity-0 transition-opacity duration-300">
-                    <span class="text-gray-500 text-sm" id="labelWhite">이미지 선택 대기 중</span>
+                    <span class="text-gray-500 text-sm" id="labelWhite">이미지 선택</span>
                 </div>
             </div>
 
@@ -70,45 +83,52 @@
                 <input type="file" id="inputBlack" accept="image/*" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-gray-600 file:text-white hover:file:bg-gray-700 mb-4 cursor-pointer transition">
                 <div class="image-preview-box relative">
                     <img id="previewBlack" class="absolute w-full h-full object-contain opacity-0 transition-opacity duration-300">
-                    <span class="text-gray-500 text-sm" id="labelBlack">이미지 선택 대기 중</span>
+                    <span class="text-gray-500 text-sm" id="labelBlack">이미지 선택</span>
                 </div>
             </div>
+        </div>
+
+        <div class="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700 mb-10 max-w-2xl mx-auto">
+            <div class="flex justify-between items-center mb-4">
+                <label for="thresholdRange" class="font-bold text-lg text-blue-300 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                    Alpha Threshold (노이즈 제거)
+                </label>
+                <span id="thresholdValue" class="text-sm font-mono bg-blue-900 text-blue-200 px-3 py-1 rounded">2.0% (0.02)</span>
+            </div>
+            <input id="thresholdRange" type="range" min="0" max="0.2" step="0.001" value="0.02" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer">
+            <div class="flex justify-between text-xs text-gray-500 mt-2">
+                <span>0% (원본 유지)</span>
+                <span>10%</span>
+                <span>20% (강하게 제거)</span>
+            </div>
+            <p class="text-xs text-gray-400 mt-3 text-center">
+                * 배경에 미세한 자국이 남으면 값을 <b>올리고</b>, 반투명한 부분이 사라지면 값을 <b>낮추세요</b>.
+            </p>
         </div>
 
         <div class="text-center mb-12">
             <button onclick="processImages()" class="group relative inline-flex items-center justify-center px-8 py-3 text-lg font-bold text-white transition-all duration-200 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-600 hover:from-blue-700 hover:to-purple-700 shadow-lg hover:shadow-xl hover:-translate-y-1">
                 <span>✨ 투명 이미지 생성하기</span>
             </button>
-            <p id="statusMsg" class="mt-4 text-sm hidden animate-pulse"></p>
+            <p id="statusMsg" class="mt-4 text-sm hidden"></p>
         </div>
 
         <div id="resultArea" class="hidden bg-gray-800 p-8 rounded-2xl shadow-2xl border border-gray-700 text-center animate-fade-in-up">
             <h2 class="text-2xl font-bold mb-6 text-green-400">결과 확인 및 다운로드</h2>
             
             <div class="flex justify-center gap-3 mb-6">
-                <button onclick="changeBg('checker')" class="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-800 hover:bg-white border transition">
-                    🏁 투명(격자)
-                </button>
-                <button onclick="changeBg('green')" class="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-green-600 text-white hover:bg-green-500 border border-green-700 transition">
-                    🟩 녹색 배경
-                </button>
-                <button onclick="changeBg('black')" class="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-black text-white hover:bg-gray-900 border border-gray-700 transition">
-                    ⬛ 검은 배경
-                </button>
+                <button onclick="changeBg('checker')" class="px-4 py-2 text-sm font-medium rounded-lg bg-gray-100 text-gray-800 hover:bg-white border">🏁 투명(격자)</button>
+                <button onclick="changeBg('green')" class="px-4 py-2 text-sm font-medium rounded-lg bg-green-600 text-white hover:bg-green-500 border border-green-700">🟩 녹색 배경</button>
+                <button onclick="changeBg('black')" class="px-4 py-2 text-sm font-medium rounded-lg bg-black text-white hover:bg-gray-900 border border-gray-700">⬛ 검은 배경</button>
             </div>
 
             <div class="flex justify-center mb-8 bg-gray-900 p-4 rounded-xl overflow-auto">
                 <canvas id="resultCanvas" class="bg-checker rounded-lg shadow-md max-w-full h-auto" style="max-height: 60vh;"></canvas>
             </div>
             
-            <p class="text-gray-400 text-sm mb-6">
-                * 위 버튼을 눌러 배경이 투명하게 처리되었는지 확인해보세요.<br>
-                * <b>다운로드 버튼</b>을 누르면 배경이 없는 순수한 PNG가 저장됩니다.
-            </p>
-
             <a id="downloadLink" class="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-full cursor-pointer transition transform hover:scale-105 shadow-lg">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                PNG 파일 다운로드
+                📥 PNG 파일 다운로드
             </a>
         </div>
     </div>
@@ -116,6 +136,16 @@
     <script>
         let imgWhite = null;
         let imgBlack = null;
+
+        // 슬라이더 값 표시 업데이트
+        const slider = document.getElementById('thresholdRange');
+        const display = document.getElementById('thresholdValue');
+        
+        slider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            const percentage = (val * 100).toFixed(1);
+            display.textContent = `${percentage}% (${val})`;
+        });
 
         // 파일 선택 처리
         function handleFileSelect(event, imgElementId, labelElementId, isWhite) {
@@ -142,135 +172,111 @@
         document.getElementById('inputWhite').addEventListener('change', (e) => handleFileSelect(e, 'previewWhite', 'labelWhite', true));
         document.getElementById('inputBlack').addEventListener('change', (e) => handleFileSelect(e, 'previewBlack', 'labelBlack', false));
 
-        // 배경색 변경 (화면 표시용 캔버스의 CSS 클래스만 조작)
+        // 배경색 변경
         function changeBg(type) {
             const canvas = document.getElementById('resultCanvas');
             canvas.classList.remove('bg-checker', 'bg-green-test', 'bg-black-test');
-            
             if (type === 'checker') canvas.classList.add('bg-checker');
             else if (type === 'green') canvas.classList.add('bg-green-test');
             else if (type === 'black') canvas.classList.add('bg-black-test');
         }
 
-        // 이미지 처리 핵심 로직
+        // 이미지 처리 로직
         function processImages() {
             const statusMsg = document.getElementById('statusMsg');
             const resultArea = document.getElementById('resultArea');
+            // 사용자 입력 Threshold 가져오기
+            const threshold = parseFloat(document.getElementById('thresholdRange').value);
             
             if (!imgWhite || !imgBlack) {
                 alert("두 이미지를 모두 업로드해주세요.");
                 return;
             }
-
             if (imgWhite.width !== imgBlack.width || imgWhite.height !== imgBlack.height) {
-                alert(`이미지 크기가 다릅니다!\nWhite: ${imgWhite.width}x${imgWhite.height}\nBlack: ${imgBlack.width}x${imgBlack.height}`);
+                alert("이미지 크기가 다릅니다!");
                 return;
             }
 
-            statusMsg.textContent = "이미지를 분석하고 합성 중입니다...";
+            statusMsg.textContent = `임계값 ${threshold}(${(threshold*100).toFixed(1)}%)로 처리 중...`;
             statusMsg.className = "mt-4 text-sm text-yellow-400 animate-pulse block";
 
-            // UI 렌더링 차단 방지
             setTimeout(() => {
                 try {
                     const width = imgWhite.width;
                     const height = imgWhite.height;
-
-                    // 1. 데이터 추출을 위한 임시 캔버스
-                    const tempCanvas = document.createElement('canvas');
-                    tempCanvas.width = width;
-                    tempCanvas.height = height;
-                    const tempCtx = tempCanvas.getContext('2d');
-
-                    // White Data 가져오기
-                    tempCtx.drawImage(imgWhite, 0, 0);
-                    const whiteData = tempCtx.getImageData(0, 0, width, height).data;
-
-                    // Black Data 가져오기
-                    tempCtx.clearRect(0, 0, width, height);
-                    tempCtx.drawImage(imgBlack, 0, 0);
-                    const blackData = tempCtx.getImageData(0, 0, width, height).data;
-
-                    // 2. 결과 데이터를 담을 버퍼 생성
-                    // 여기서 'resultCanvas'(화면용)의 Context를 사용해 ImageData 객체를 만듭니다.
                     const displayCanvas = document.getElementById('resultCanvas');
                     displayCanvas.width = width;
                     displayCanvas.height = height;
                     const ctx = displayCanvas.getContext('2d');
                     
+                    // 임시 캔버스로 데이터 추출
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = width;
+                    tempCanvas.height = height;
+                    const tempCtx = tempCanvas.getContext('2d');
+
+                    tempCtx.drawImage(imgWhite, 0, 0);
+                    const whiteData = tempCtx.getImageData(0, 0, width, height).data;
+
+                    tempCtx.clearRect(0, 0, width, height);
+                    tempCtx.drawImage(imgBlack, 0, 0);
+                    const blackData = tempCtx.getImageData(0, 0, width, height).data;
+
                     const resultImageData = ctx.createImageData(width, height);
                     const outputData = resultImageData.data;
+                    const bgDist = Math.sqrt(3 * 255 * 255);
 
-                    // 상수 계산
-                    const bgDist = Math.sqrt(3 * 255 * 255); // 약 441.67
-
-                    // 픽셀 순회 및 알고리즘 적용
                     for (let i = 0; i < whiteData.length; i += 4) {
                         const rW = whiteData[i], gW = whiteData[i+1], bW = whiteData[i+2];
                         const rB = blackData[i], gB = blackData[i+1], bB = blackData[i+2];
 
-                        // 색상 거리(Distance) 계산
                         const pixelDist = Math.sqrt(
-                            Math.pow(rW - rB, 2) +
-                            Math.pow(gW - gB, 2) +
-                            Math.pow(bW - bB, 2)
+                            Math.pow(rW - rB, 2) + Math.pow(gW - gB, 2) + Math.pow(bW - bB, 2)
                         );
 
-                        // 투명도(Alpha) 계산
                         let alpha = 1 - (pixelDist / bgDist);
                         
-                        // [노이즈 제거] 투명도가 2% 미만이면 완전히 투명하게 처리
-                        if (alpha < 0.02) alpha = 0;
-                        // 1.0 초과 클램핑
+                        // [사용자 설정 적용] 임계값(Threshold) 처리
+                        if (alpha < threshold) alpha = 0;
                         if (alpha > 1) alpha = 1;
 
-                        // 색상 복원 (Un-premultiply)
                         let rOut = 0, gOut = 0, bOut = 0;
-
                         if (alpha > 0) {
                             rOut = rB / alpha;
                             gOut = gB / alpha;
                             bOut = bB / alpha;
                         }
 
-                        // 결과 버퍼에 쓰기
                         outputData[i] = rOut;
                         outputData[i+1] = gOut;
                         outputData[i+2] = bOut;
                         outputData[i+3] = alpha * 255;
                     }
 
-                    // 3. 화면 캔버스에 그리기 (사용자 확인용, CSS 배경 적용됨)
+                    // 화면 표시
                     ctx.putImageData(resultImageData, 0, 0);
 
-                    // 4. [핵심] 다운로드용 '보이지 않는 캔버스' 생성
-                    // 이 캔버스는 HTML 문서(DOM)에 붙지 않으므로 CSS 영향을 절대 받지 않음
+                    // 다운로드 링크 생성 (순수 데이터)
                     const downloadCanvas = document.createElement('canvas');
                     downloadCanvas.width = width;
                     downloadCanvas.height = height;
                     const downloadCtx = downloadCanvas.getContext('2d');
-                    
-                    // 순수 픽셀 데이터만 주입
                     downloadCtx.putImageData(resultImageData, 0, 0);
 
-                    // 다운로드 링크 연결 (보이지 않는 캔버스에서 URL 추출)
                     const downloadBtn = document.getElementById('downloadLink');
-                    const timestamp = new Date().getTime();
                     downloadBtn.href = downloadCanvas.toDataURL('image/png');
-                    downloadBtn.download = `transparent_result_${timestamp}.png`;
+                    downloadBtn.download = `alpha_result_t${(threshold*100).toFixed(0)}.png`;
 
-                    // 완료 처리
                     resultArea.classList.remove('hidden');
                     resultArea.scrollIntoView({ behavior: 'smooth' });
-                    statusMsg.textContent = "작업이 완료되었습니다!";
+                    statusMsg.textContent = "완료!";
                     statusMsg.className = "mt-4 text-sm text-green-400 font-bold";
 
                 } catch (error) {
                     console.error(error);
-                    statusMsg.textContent = "에러 발생: " + error.message;
-                    statusMsg.className = "mt-4 text-sm text-red-500 font-bold";
+                    statusMsg.textContent = "에러: " + error.message;
                 }
-            }, 50); // 50ms 딜레이로 UI 업데이트 확보
+            }, 50);
         }
     </script>
 </body>
