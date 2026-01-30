@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alpha Extractor (Two-Pass Matting)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .image-container {
+            aspect-ratio: 16 / 9;
+            background-image: 
+                linear-gradient(45deg, #ccc 25%, transparent 25%), 
+                linear-gradient(-45deg, #ccc 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #ccc 75%), 
+                linear-gradient(-45deg, transparent 75%, #ccc 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen font-sans">
+
+    <div class="container mx-auto px-4 py-8 max-w-5xl">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl font-bold mb-2 text-blue-400">Alpha Channel Extractor</h1>
+            <p class="text-gray-400">흰색 배경과 검은색 배경 렌더링 이미지를 합성하여 투명 배경(PNG)을 생성합니다.</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+            <div class="bg-gray-800 p-6 rounded-lg shadow-lg border border-gray-700">
+                <label class="block mb-2 font-bold text-lg">1. 흰색 배경 이미지 (White BG)</label>
+                <input type="file" id="inputWhite" accept="image/*" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 mb-4 cursor-pointer">
+                <div class="image-container bg-white w-full rounded h-48 flex items-center justify-center overflow-hidden relative">
+                    <img id="previewWhite" class="absolute object-contain w-full h-full opacity-0 transition-opacity duration-300">
+                    <span class="text-gray-500 text-sm" id="labelWhite">이미지를 선택하세요</span>
+                </div>
+            </div>
+
+            <div class="bg-gray-800 p-6 rounded-lg shadow-lg border border-gray-700">
+                <label class="block mb-2 font-bold text-lg">2. 검은색 배경 이미지 (Black BG)</label>
+                <input type="file" id="inputBlack" accept="image/*" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-gray-600 file:text-white hover:file:bg-gray-700 mb-4 cursor-pointer">
+                <div class="image-container bg-black w-full rounded h-48 flex items-center justify-center overflow-hidden relative">
+                    <img id="previewBlack" class="absolute object-contain w-full h-full opacity-0 transition-opacity duration-300">
+                    <span class="text-gray-500 text-sm" id="labelBlack">이미지를 선택하세요</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mb-10">
+            <button onclick="processImages()" class="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-bold py-3 px-10 rounded-full shadow-lg transform transition hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed" id="processBtn">
+                ✨ 알파 채널 추출 및 병합 실행
+            </button>
+            <p id="statusMsg" class="mt-4 text-yellow-400 hidden"></p>
+        </div>
+
+        <div id="resultArea" class="hidden bg-gray-800 p-6 rounded-lg shadow-lg border border-gray-700 text-center">
+            <h2 class="text-2xl font-bold mb-4 text-green-400">결과 이미지</h2>
+            <div class="flex justify-center mb-4">
+                <canvas id="resultCanvas" class="image-container bg-gray-700 rounded shadow-md max-w-full h-auto"></canvas>
+            </div>
+            <a id="downloadLink" class="inline-block bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded cursor-pointer transition">
+                📥 PNG 다운로드
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // 전역 변수
+        let imgWhite = null;
+        let imgBlack = null;
+
+        // 미리보기 헬퍼 함수
+        function handleFileSelect(event, imgElementId, labelElementId, isWhite) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    if (isWhite) imgWhite = img;
+                    else imgBlack = img;
+
+                    const preview = document.getElementById(imgElementId);
+                    preview.src = e.target.result;
+                    preview.classList.remove('opacity-0');
+                    document.getElementById(labelElementId).style.display = 'none';
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 이벤트 리스너 등록
+        document.getElementById('inputWhite').addEventListener('change', (e) => handleFileSelect(e, 'previewWhite', 'labelWhite', true));
+        document.getElementById('inputBlack').addEventListener('change', (e) => handleFileSelect(e, 'previewBlack', 'labelBlack', false));
+
+        // 핵심 로직: 이미지 처리
+        function processImages() {
+            const statusMsg = document.getElementById('statusMsg');
+            const resultArea = document.getElementById('resultArea');
+            
+            if (!imgWhite || !imgBlack) {
+                alert("두 이미지를 모두 업로드해주세요.");
+                return;
+            }
+
+            if (imgWhite.width !== imgBlack.width || imgWhite.height !== imgBlack.height) {
+                alert(`이미지 크기가 다릅니다!\nWhite: ${imgWhite.width}x${imgWhite.height}\nBlack: ${imgBlack.width}x${imgBlack.height}`);
+                return;
+            }
+
+            // UI 업데이트
+            statusMsg.textContent = "처리 중입니다... (이미지가 크면 시간이 걸릴 수 있습니다)";
+            statusMsg.classList.remove('hidden');
+            statusMsg.classList.remove('text-red-500');
+            statusMsg.classList.add('text-yellow-400');
+
+            // 브라우저 렌더링 차단을 막기 위해 setTimeout 사용
+            setTimeout(() => {
+                try {
+                    const width = imgWhite.width;
+                    const height = imgWhite.height;
+
+                    // 캔버스 생성 및 데이터 추출
+                    const canvas = document.getElementById('resultCanvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+
+                    // 1. 흰 배경 데이터 가져오기
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = width;
+                    tempCanvas.height = height;
+                    const tempCtx = tempCanvas.getContext('2d');
+                    
+                    tempCtx.drawImage(imgWhite, 0, 0);
+                    const whiteData = tempCtx.getImageData(0, 0, width, height).data;
+
+                    // 2. 검은 배경 데이터 가져오기
+                    tempCtx.clearRect(0, 0, width, height);
+                    tempCtx.drawImage(imgBlack, 0, 0);
+                    const blackData = tempCtx.getImageData(0, 0, width, height).data;
+
+                    // 3. 결과 데이터 버퍼 생성
+                    const resultImageData = ctx.createImageData(width, height);
+                    const outputData = resultImageData.data;
+
+                    // 상수 계산 (255, 255, 255)와 (0, 0, 0)의 거리
+                    const bgDist = Math.sqrt(3 * 255 * 255); // approx 441.67
+
+                    // 픽셀 순회
+                    for (let i = 0; i < whiteData.length; i += 4) {
+                        const rW = whiteData[i];
+                        const gW = whiteData[i+1];
+                        const bW = whiteData[i+2];
+
+                        const rB = blackData[i];
+                        const gB = blackData[i+1];
+                        const bB = blackData[i+2];
+
+                        // 색상 차이 거리 계산
+                        const pixelDist = Math.sqrt(
+                            Math.pow(rW - rB, 2) +
+                            Math.pow(gW - gB, 2) +
+                            Math.pow(bW - bB, 2)
+                        );
+
+                        // 알파값 계산 (0.0 ~ 1.0)
+                        let alpha = 1 - (pixelDist / bgDist);
+                        if (alpha < 0) alpha = 0;
+                        if (alpha > 1) alpha = 1;
+
+                        // 색상 복원 (Un-premultiply)
+                        let rOut = 0, gOut = 0, bOut = 0;
+
+                        if (alpha > 0.001) { // 0으로 나누기 방지
+                            rOut = rB / alpha;
+                            gOut = gB / alpha;
+                            bOut = bB / alpha;
+                        }
+
+                        // 결과 저장 (Uint8ClampedArray가 자동으로 0-255 클램핑 처리)
+                        outputData[i] = rOut;
+                        outputData[i+1] = gOut;
+                        outputData[i+2] = bOut;
+                        outputData[i+3] = alpha * 255;
+                    }
+
+                    // 4. 결과 그리기
+                    ctx.putImageData(resultImageData, 0, 0);
+
+                    // 5. 다운로드 링크 생성
+                    const downloadBtn = document.getElementById('downloadLink');
+                    downloadBtn.href = canvas.toDataURL('image/png');
+                    downloadBtn.download = `extracted_alpha_${new Date().getTime()}.png`;
+
+                    // 결과 표시
+                    resultArea.classList.remove('hidden');
+                    statusMsg.textContent = "완료되었습니다!";
+                    statusMsg.classList.replace('text-yellow-400', 'text-green-400');
+
+                } catch (error) {
+                    console.error(error);
+                    statusMsg.textContent = "에러 발생: " + error.message;
+                    statusMsg.classList.replace('text-yellow-400', 'text-red-500');
+                }
+            }, 50);
+        }
+    </script>
+</body>
+</html>
